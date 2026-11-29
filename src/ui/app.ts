@@ -1,0 +1,283 @@
+import { CHAPTERS, INTROS, LEVEL_COUNT, chapterOf, getEndlessLevel, getLevel, type Intro } from '../core/levels';
+import { EAST, GREEN, RED, WHITE, dots } from '../core/faces';
+import { DOWN, LEFT, RIGHT, UP, type Dir } from '../core/types';
+import { setSoundEnabled, sfx, unlockAudio } from './audio';
+import { h, icon } from './dom';
+import { Game } from './game';
+import { loadProgress, saveProgress, type Progress } from './storage';
+import { tileSvg } from './tileArt';
+
+export class App {
+  private progress: Progress = loadProgress();
+  private game: Game | null = null;
+
+  constructor(private root: HTMLElement) {
+    setSoundEnabled(this.progress.sound);
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    this.home();
+  }
+
+  private show(el: HTMLElement): void {
+    this.game?.destroy();
+    this.game = null;
+    this.root.innerHTML = '';
+    this.root.append(el);
+  }
+
+  private save(): void {
+    saveProgress(this.progress);
+  }
+
+  private totalStars(): number {
+    return Object.values(this.progress.stars).reduce((a, b) => a + b, 0);
+  }
+
+  private soundButton(): HTMLButtonElement {
+    const b = h('button', { class: 'icon-btn', 'aria-label': 'Sound' });
+    const paint = () => (b.innerHTML = icon(this.progress.sound ? 'sound' : 'mute'));
+    paint();
+    b.addEventListener('click', () => {
+      this.progress.sound = !this.progress.sound;
+      setSoundEnabled(this.progress.sound);
+      this.save();
+      paint();
+      sfx.tap();
+    });
+    return b;
+  }
+
+  private miniTile(kind: number, dir: Dir, cls = ''): HTMLElement {
+    return h('div', { class: `tile deco ${cls}`, html: `<div class="body">${tileSvg(kind, dir)}</div>` });
+  }
+
+  home(): void {
+    const next = Math.min(this.progress.unlocked, LEVEL_COUNT);
+    const play = h('button', { class: 'btn primary big', html: `${icon('play')}<span>${this.progress.unlocked > 1 ? `Play level ${next}` : 'Play'}</span>` });
+    play.addEventListener('click', () => this.startLevel(next));
+    const levels = h('button', { class: 'btn', html: `${icon('grid')}<span>Levels</span>` });
+    levels.addEventListener('click', () => this.levels());
+    const how = h('button', { class: 'btn', html: `${icon('help')}<span>How to play</span>` });
+    how.addEventListener('click', () => this.howTo());
+    const endlessOpen = this.progress.unlocked > 15;
+    const endless = h('button', {
+      class: `btn${endlessOpen ? '' : ' locked'}`,
+      html: `${icon(endlessOpen ? 'infinity' : 'lock')}<span>Endless${endlessOpen ? '' : ' (beat level 15)'}</span>`,
+    });
+    endless.addEventListener('click', () => endlessOpen && this.startEndless());
+
+    const deco = h(
+      'div',
+      { class: 'logo-tiles' },
+      this.miniTile(RED, RIGHT, 'd1'),
+      this.miniTile(dots(5), UP, 'd2'),
+      this.miniTile(RED, LEFT, 'd3'),
+    );
+
+    const standalone =
+      window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone;
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const installTip =
+      !standalone && ios
+        ? h('p', { class: 'install-tip' }, 'Tip: tap Share, then “Add to Home Screen” to play full-screen, even offline.')
+        : null;
+
+    const el = h(
+      'div',
+      { class: 'screen home theme-grove' },
+      h('div', { class: 'home-top' }, h('span'), this.soundButton()),
+      h(
+        'div',
+        { class: 'home-main' },
+        deco,
+        h('h1', { class: 'logo' }, 'Arrow', h('span', {}, 'Jong')),
+        h('p', { class: 'tagline' }, 'Slide the tiles. Match the twins. Clear the board.'),
+        h('div', { class: 'menu' }, play, levels, how, endless),
+        h(
+          'p',
+          { class: 'stats' },
+          `${icon('star', 'tiny')} ${this.totalStars()} / ${LEVEL_COUNT * 3}`,
+        ),
+        installTip,
+      ),
+    );
+    el.querySelector('.stats')!.innerHTML = `${icon('star', 'tiny')} ${this.totalStars()} of ${LEVEL_COUNT * 3} stars${
+      this.progress.endlessBest ? ` · Endless best ${this.progress.endlessBest}` : ''
+    }`;
+    this.show(el);
+    // Build the next level while the player looks at the menu.
+    window.setTimeout(() => getLevel(next), 60);
+  }
+
+  levels(): void {
+    const back = h('button', { class: 'icon-btn', 'aria-label': 'Back', html: icon('back') });
+    back.addEventListener('click', () => this.home());
+    const list = h('div', { class: 'chapters' });
+    for (const c of CHAPTERS) {
+      const grid = h('div', { class: 'level-grid' });
+      for (let n = c.first; n <= c.last; n++) {
+        const open = n <= this.progress.unlocked;
+        const stars = this.progress.stars[n] ?? 0;
+        const b = h('button', {
+          class: `level-btn${open ? '' : ' locked'}${n === this.progress.unlocked ? ' current' : ''}`,
+          'aria-label': `Level ${n}${open ? '' : ', locked'}`,
+          html: open
+            ? `<span class="n">${n}</span><span class="st">${[1, 2, 3].map((i) => icon('star', i <= stars ? 'on' : 'off')).join('')}</span>`
+            : icon('lock'),
+        });
+        if (open) b.addEventListener('click', () => this.startLevel(n));
+        grid.append(b);
+      }
+      list.append(h('section', { class: `chapter theme-${c.theme}` }, h('h2', {}, c.name), grid));
+    }
+    const el = h(
+      'div',
+      { class: 'screen levels theme-grove' },
+      h('header', { class: 'topbar' }, back, h('div', { class: 'titles' }, h('div', { class: 'lvl' }, 'Levels')), h('div', { class: 'actions' }, this.soundButton())),
+      list,
+    );
+    this.show(el);
+    el.querySelector('.current')?.scrollIntoView({ block: 'center' });
+  }
+
+  private howTo(): void {
+    const row = (kind: number, dir: Dir, text: string, extra = '') =>
+      h('div', { class: 'how-row' }, this.miniTile(kind, dir, extra), h('p', {}, text));
+    const close = h('button', { class: 'btn primary' }, 'Try the tutorial');
+    const done = h('button', { class: 'btn' }, 'Close');
+    const card = h(
+      'div',
+      { class: 'modal-wrap' },
+      h(
+        'div',
+        { class: 'modal how' },
+        h('h2', {}, 'How to play'),
+        row(RED, RIGHT, 'Tap a tile and it slides the way its arrow points, until something stops it.'),
+        row(GREEN, UP, 'If it runs into its twin, both tiles clear. Clear the whole board to win.'),
+        row(EAST, DOWN, 'If nothing is in the way, it leaves the board and waits in the tray. Twins in the tray clear too, but a full tray ends the round.'),
+        row(WHITE, LEFT, 'Locked tiles can’t be tapped until a tile next to them is cleared. Stones never move.', 'locked'),
+        h('p', { class: 'small' }, 'Finish without undo or hints for 3 stars.'),
+        h('div', { class: 'btn-row' }, close, done),
+      ),
+    );
+    close.addEventListener('click', () => {
+      card.remove();
+      this.startLevel(1);
+    });
+    done.addEventListener('click', () => card.remove());
+    this.root.firstElementChild?.append(card);
+  }
+
+  private showIntro(intro: Intro, then: () => void): void {
+    const pic = h('div', { class: 'intro-pic' });
+    if (intro.key === 'stones') pic.append(h('div', { class: 'stone deco-stone' }), this.miniTile(RED, LEFT));
+    else if (intro.key === 'locks') pic.append(this.miniTile(GREEN, RIGHT, 'locked'), this.miniTile(GREEN, LEFT));
+    else if (intro.key === 'dots') pic.append(this.miniTile(dots(3), UP), this.miniTile(dots(8), UP));
+    else if (intro.key === 'bamboo') pic.append(this.miniTile(16 + 2, UP), this.miniTile(16 + 6, UP));
+    else if (intro.key === 'chars') pic.append(this.miniTile(25 + 1, UP), this.miniTile(25 + 8, UP));
+    else {
+      const slots = h('div', { class: 'tray-slots demo' });
+      const n = intro.key === 'tray3' ? 3 : 4;
+      for (let i = 0; i < n; i++) slots.append(h('div', { class: 'tray-slot' }));
+      pic.append(slots);
+    }
+    const ok = h('button', { class: 'btn primary' }, 'Got it');
+    const card = h(
+      'div',
+      { class: 'modal-wrap' },
+      h('div', { class: 'modal intro' }, h('div', { class: 'badge' }, 'New'), h('h2', {}, intro.title), pic, h('p', {}, intro.body), ok),
+    );
+    ok.addEventListener('click', () => {
+      card.remove();
+      if (!this.progress.seenIntros.includes(intro.key)) this.progress.seenIntros.push(intro.key);
+      this.save();
+      then();
+    });
+    this.root.firstElementChild?.append(card);
+  }
+
+  startLevel(n: number): void {
+    const level = getLevel(n);
+    const ch = chapterOf(n);
+    const game = new Game({
+      level,
+      title: `Level ${n}`,
+      subtitle: level.name ? `Tutorial · ${level.name}` : ch.name,
+      theme: ch.theme,
+      onExit: () => this.home(),
+      onLose: () => {},
+      onWin: (r) => this.win(n, r),
+    });
+    this.show(game.el);
+    this.game = game;
+    game.layout();
+    const intro = INTROS[n];
+    if (intro && !this.progress.seenIntros.includes(intro.key)) this.showIntro(intro, () => {});
+    // Warm up the next level in the background.
+    window.setTimeout(() => n < LEVEL_COUNT && getLevel(n + 1), 400);
+  }
+
+  private win(n: number, r: { stars: number; moves: number; helps: number }): void {
+    const best = Math.max(this.progress.stars[n] ?? 0, r.stars);
+    this.progress.stars[n] = best;
+    if (n >= this.progress.unlocked) this.progress.unlocked = Math.min(n + 1, LEVEL_COUNT + 1);
+    this.save();
+    const last = n >= LEVEL_COUNT;
+    const chapterDone = CHAPTERS.find((c) => c.last === n);
+    const next = h('button', { class: 'btn primary', html: last ? `${icon('infinity')}<span>Play Endless</span>` : `<span>Next level</span>${icon('next')}` });
+    const menu = h('button', { class: 'btn' }, 'Levels');
+    const replay = h('button', { class: 'btn' }, 'Replay');
+    const stars = h('div', { class: 'stars-big' });
+    [1, 2, 3].forEach((i) => stars.append(h('span', { class: `s s${i}${i <= r.stars ? ' on' : ''}`, html: icon('star') })));
+    const msg = last
+      ? 'You beat every level. Endless mode awaits!'
+      : chapterDone
+        ? `${chapterDone.name} complete!`
+        : r.stars === 3
+          ? 'Perfect, no help needed.'
+          : r.helps
+            ? `You used help ${r.helps === 1 ? 'once' : `${r.helps} times`}. Clear it with no undo or hints for 3 stars!`
+            : 'Cleared!';
+    const card = h(
+      'div',
+      { class: 'modal-wrap win' },
+      h('div', { class: 'modal' }, h('h2', {}, 'Board cleared'), stars, h('p', {}, msg), h('p', { class: 'small' }, `${r.moves} moves`), h('div', { class: 'btn-row' }, next), h('div', { class: 'btn-row' }, replay, menu)),
+    );
+    next.addEventListener('click', () => (last ? this.startEndless() : this.startLevel(n + 1)));
+    menu.addEventListener('click', () => this.levels());
+    replay.addEventListener('click', () => this.startLevel(n));
+    this.root.firstElementChild?.append(card);
+  }
+
+  private startEndless(): void {
+    const seed = this.progress.endlessSeed;
+    const level = getEndlessLevel(seed);
+    const streak = this.progress.endlessBest;
+    const game = new Game({
+      level,
+      title: `Endless #${seed}`,
+      subtitle: streak ? `Best run: ${streak}` : 'How far can you go?',
+      theme: 'dragon',
+      onExit: () => this.home(),
+      onLose: () => {},
+      onWin: () => {
+        this.progress.endlessSeed = seed + 1;
+        this.progress.endlessBest = Math.max(this.progress.endlessBest, seed);
+        this.save();
+        const next = h('button', { class: 'btn primary', html: `<span>Next board</span>${icon('next')}` });
+        const home = h('button', { class: 'btn' }, 'Home');
+        const card = h(
+          'div',
+          { class: 'modal-wrap win' },
+          h('div', { class: 'modal' }, h('h2', {}, 'Board cleared'), h('p', {}, `Endless board ${seed} done.`), h('div', { class: 'btn-row' }, next, home)),
+        );
+        next.addEventListener('click', () => this.startEndless());
+        home.addEventListener('click', () => this.home());
+        this.root.firstElementChild?.append(card);
+      },
+    });
+    this.show(game.el);
+    this.game = game;
+    game.layout();
+  }
+}

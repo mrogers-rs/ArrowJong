@@ -116,7 +116,7 @@ export function paramsFor(n: number): GenParams {
     return {
       width: n < 9 ? 4 : 5,
       height: n < 7 ? 5 : 6,
-      pairs: lerp(3, 9, f),
+      pairs: lerp(4, 9, f),
       pool: poolOf(7),
       kinds: lerp(3, 6, f),
       stones: n >= 11 ? (n >= 14 ? 2 : 1) : 0,
