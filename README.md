@@ -48,6 +48,12 @@ Hints first try to continue the level's own solution from the current position, 
 | `tests/` | Vitest tests |
 | `scripts/` | Level stats, difficulty simulation, icon rendering |
 
-## GitHub Pages
+## Deploy
+
+### Cloudflare Pages
+
+Set up the same way as OpenGolfGPS: in Cloudflare, Workers & Pages > Create > Pages > Connect to Git, pick this repository, and use build command `npm run build` with output directory `dist`. Every push to `main` then deploys. Node 22 comes from `.nvmrc`.
+
+### GitHub Pages
 
 `.github/workflows/pages.yml` publishes the game on every push to `main`. Turn it on once under **Settings > Pages > Build and deployment > Source: GitHub Actions**.
