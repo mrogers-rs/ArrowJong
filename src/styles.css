@@ -1222,3 +1222,19 @@ button {
   color: #ffe7a6;
   filter: drop-shadow(0 0 14px rgba(255, 231, 166, 0.5));
 }
+.reset-link {
+  margin-top: 6px;
+  padding: 8px 14px;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reset-link:active {
+  color: var(--text);
+}
+.modal .btn.danger {
+  color: #fff;
+  background: linear-gradient(180deg, #e0476a, #b0123f);
+  box-shadow: 0 4px #6e0a27;
+}
