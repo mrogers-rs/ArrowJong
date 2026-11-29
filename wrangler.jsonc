@@ -3,6 +3,9 @@
 {
   "name": "arrowjong",
   "compatibility_date": "2025-11-01",
+  // Publish at arrowjong.<account>.workers.dev, plus a preview link for each pull request.
+  "workers_dev": true,
+  "preview_urls": true,
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
