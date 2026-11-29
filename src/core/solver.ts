@@ -12,7 +12,11 @@ function stateKey(s: GameState): string {
   let k = s.cells.join(',');
   const trayKinds = s.tray.map((id) => s.tiles[id].kind).sort((a, b) => a - b);
   k += '|' + trayKinds.join(',') + '|';
-  for (const t of s.tiles) if (t.locked) k += t.id + '.';
+  for (const t of s.tiles) if (t.locked) k += t.id + (t.iron ? '!' : '.');
+  k += '|';
+  // Mirrors and weathervanes change arrows, so the arrows are part of the position.
+  for (const t of s.tiles) if (t.where === 'board') k += t.dir;
+  if (s.moveLimit || s.tiles.some((t) => t.fuse !== null)) k += '|' + s.moves;
   return k;
 }
 

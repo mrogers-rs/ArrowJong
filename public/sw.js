@@ -1,7 +1,7 @@
 // ArrowJong service worker: keeps the game playable with no connection.
 // Serves from the cache first, and refreshes the cache in the background when online,
 // so a new version shows up on the next launch.
-const CACHE = 'arrowjong-v1';
+const CACHE = 'arrowjong-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

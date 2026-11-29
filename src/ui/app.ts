@@ -1,11 +1,12 @@
-import { CHAPTERS, INTROS, LEVEL_COUNT, chapterOf, getEndlessLevel, getLevel, type Intro } from '../core/levels';
+import { BOSSES, CHAPTERS, INTROS, LEVEL_COUNT, chapterOf, flavorOf, getEndlessLevel, getLevel, type Intro } from '../core/levels';
 import { EAST, GREEN, RED, WHITE, dots } from '../core/faces';
 import { DOWN, LEFT, RIGHT, UP, type Dir } from '../core/types';
 import { setSoundEnabled, sfx, unlockAudio } from './audio';
 import { h, icon } from './dom';
-import { Game } from './game';
+import { Game, paintTile } from './game';
 import { loadProgress, saveProgress, type Progress } from './storage';
-import { tileSvg } from './tileArt';
+import { mirrorSvg, portalSvg, tileSvg } from './tileArt';
+import type { TileState } from '../core/types';
 import { attachBackdrop } from './backdrop';
 
 export class App {
@@ -28,7 +29,8 @@ export class App {
     this.root.innerHTML = '';
     this.root.append(el);
     const mode = el.classList.contains('home') ? 'home' : 'game';
-    this.detachBackdrop = attachBackdrop(el, { mode, seed: mode === 'home' ? 7 : 11 });
+    const theme = [...el.classList].find((c) => c.startsWith('theme-'))?.slice(6);
+    this.detachBackdrop = attachBackdrop(el, { mode, seed: mode === 'home' ? 7 : 11, theme });
   }
 
   private save(): void {
@@ -55,6 +57,15 @@ export class App {
 
   private miniTile(kind: number, dir: Dir, cls = ''): HTMLElement {
     return h('div', { class: `tile deco ${cls}`, html: `<div class="body">${tileSvg(kind, dir)}</div>` });
+  }
+
+  /** A display tile with the badges of the later chapters (vane, fuse, gold, shroud, iron). */
+  private fancyTile(kind: number, dir: Dir, extra: Partial<TileState>): HTMLElement {
+    const t: TileState = { id: 0, kind, dir, x: 0, y: 0, locked: false, iron: false, spin: false, fuse: null, fog: false, gold: false, where: 'board', ...extra };
+    const el = h('div');
+    paintTile(el, t);
+    el.classList.add('deco');
+    return el;
   }
 
   home(): void {
@@ -124,17 +135,31 @@ export class App {
       for (let n = c.first; n <= c.last; n++) {
         const open = n <= this.progress.unlocked;
         const stars = this.progress.stars[n] ?? 0;
+        const flavor = flavorOf(n);
+        const boss = flavor === 'boss';
+        const mark = boss ? icon('crown', 'mark') : flavor === 'gold' ? icon('crown', 'mark gold') : flavor === 'par' ? icon('clock', 'mark par') : '';
         const b = h('button', {
-          class: `level-btn${open ? '' : ' locked'}${n === this.progress.unlocked ? ' current' : ''}`,
-          'aria-label': `Level ${n}${open ? '' : ', locked'}`,
+          class: `level-btn${open ? '' : ' locked'}${boss ? ' boss' : ''}${n === this.progress.unlocked ? ' current' : ''}`,
+          'aria-label': `Level ${n}${boss ? `, boss: ${BOSSES[n].name}` : ''}${flavor === 'gold' ? ', gold level' : ''}${flavor === 'par' ? ', move limit' : ''}${open ? '' : ', locked'}`,
           html: open
-            ? `<span class="n">${n}</span><span class="st">${[1, 2, 3].map((i) => icon('star', i <= stars ? 'on' : 'off')).join('')}</span>`
-            : icon('lock'),
+            ? `${mark}<span class="n">${n}</span><span class="st">${[1, 2, 3].map((i) => icon('star', i <= stars ? 'on' : 'off')).join('')}</span>`
+            : boss
+              ? icon('crown')
+              : icon('lock'),
         });
         if (open) b.addEventListener('click', () => this.startLevel(n));
         grid.append(b);
       }
-      list.append(h('section', { class: `chapter theme-${c.theme}` }, h('h2', {}, c.name), grid));
+      const sealed = c.first > this.progress.unlocked;
+      list.append(
+        h(
+          'section',
+          { class: `chapter theme-${c.theme}${sealed ? ' sealed' : ''}` },
+          h('h2', {}, c.name),
+          c.blurb ? h('p', { class: 'blurb' }, sealed ? `Opens after level ${c.first - 1}` : c.blurb) : null,
+          grid,
+        ),
+      );
     }
     const el = h(
       'div',
@@ -181,7 +206,18 @@ export class App {
     else if (intro.key === 'dots') pic.append(this.miniTile(dots(3), UP), this.miniTile(dots(8), UP));
     else if (intro.key === 'bamboo') pic.append(this.miniTile(16 + 2, UP), this.miniTile(16 + 6, UP));
     else if (intro.key === 'chars') pic.append(this.miniTile(25 + 1, UP), this.miniTile(25 + 8, UP));
-    else {
+    else if (intro.key === 'fog') pic.append(this.fancyTile(dots(4), RIGHT, { fog: true }), this.fancyTile(dots(4), LEFT, {}));
+    else if (intro.key === 'gold') pic.append(this.fancyTile(RED, RIGHT, { gold: true }), this.fancyTile(RED, LEFT, { gold: true }));
+    else if (intro.key === 'fuse') pic.append(this.fancyTile(GREEN, RIGHT, { fuse: 5 }), this.fancyTile(GREEN, LEFT, { fuse: 2 }));
+    else if (intro.key === 'spin') pic.append(this.fancyTile(EAST, UP, { spin: true }), this.fancyTile(EAST, RIGHT, { spin: true }));
+    else if (intro.key === 'iron') pic.append(this.fancyTile(WHITE, RIGHT, { locked: true, iron: true }), this.fancyTile(WHITE, LEFT, {}));
+    else if (intro.key === 'mirror') {
+      pic.append(this.fancyTile(RED, RIGHT, {}), h('div', { class: 'floor mirror', html: mirrorSvg('/') }));
+    } else if (intro.key === 'portal') {
+      pic.append(h('div', { class: 'floor portal p0', html: portalSvg(0) }), this.fancyTile(dots(2), LEFT, {}), h('div', { class: 'floor portal p0', html: portalSvg(0) }));
+    } else if (intro.key === 'par') {
+      pic.append(h('span', { class: 'chip', html: `${icon('clock', 'tiny')} 12 moves left` }));
+    } else {
       const slots = h('div', { class: 'tray-slots demo' });
       const n = intro.key === 'tray3' ? 3 : 4;
       for (let i = 0; i < n; i++) slots.append(h('div', { class: 'tray-slot' }));
@@ -202,13 +238,37 @@ export class App {
     this.root.firstElementChild?.append(card);
   }
 
+  private showBoss(n: number): void {
+    const boss = BOSSES[n];
+    const ok = h('button', { class: 'btn primary' }, 'Face it');
+    const card = h(
+      'div',
+      { class: 'modal-wrap' },
+      h(
+        'div',
+        { class: 'modal intro boss' },
+        h('div', { class: 'badge' }, 'Boss level'),
+        h('h2', {}, boss.name),
+        h('div', { class: 'intro-pic', html: icon('crown', 'boss-crown') }),
+        h('p', {}, boss.twist),
+        ok,
+      ),
+    );
+    ok.addEventListener('click', () => {
+      card.remove();
+      this.progress.seenIntros.push(`boss-${n}`);
+      this.save();
+    });
+    this.root.firstElementChild?.append(card);
+  }
+
   startLevel(n: number): void {
     const level = getLevel(n);
     const ch = chapterOf(n);
     const game = new Game({
       level,
       title: `Level ${n}`,
-      subtitle: level.name ? `Tutorial · ${level.name}` : ch.name,
+      subtitle: level.name ? `Tutorial · ${level.name}` : BOSSES[n] ? `${ch.name} · ${BOSSES[n].name}` : ch.name,
       theme: ch.theme,
       onExit: () => this.home(),
       onLose: () => {},
@@ -218,7 +278,9 @@ export class App {
     this.game = game;
     game.layout();
     const intro = INTROS[n];
+    const bossKey = `boss-${n}`;
     if (intro && !this.progress.seenIntros.includes(intro.key)) this.showIntro(intro, () => {});
+    else if (BOSSES[n] && !this.progress.seenIntros.includes(bossKey)) this.showBoss(n);
     // Warm up the next level in the background.
     window.setTimeout(() => n < LEVEL_COUNT && getLevel(n + 1), 400);
   }

@@ -1,9 +1,9 @@
 import { applyMove, createState } from '../core/board';
 import { findHint } from '../core/hint';
-import { DX, DY, type GameState, type LevelDef, type MoveResult } from '../core/types';
+import { DX, DY, type GameState, type LevelDef, type MoveResult, type PathPoint, type TileState } from '../core/types';
 import { sfx } from './audio';
 import { h, icon, wait } from './dom';
-import { DIR_NAMES, faceName, tileSvg } from './tileArt';
+import { DIR_NAMES, faceName, fogSvg, mirrorSvg, portalSvg, tileSvg } from './tileArt';
 
 export interface GameOptions {
   level: LevelDef;
@@ -13,6 +13,42 @@ export interface GameOptions {
   onExit: () => void;
   onWin: (result: { stars: number; moves: number; helps: number }) => void;
   onLose: () => void;
+}
+
+/** Draw a tile's face, arrow and badges; cheap to call again after every move. */
+export function paintTile(el: HTMLElement, t: TileState, mini = false): void {
+  const key = `${t.kind}.${t.dir}.${t.fog ? 1 : 0}.${t.fuse ?? ''}.${t.spin ? 1 : 0}.${t.gold ? 1 : 0}.${t.iron ? 1 : 0}`;
+  const cls = ['tile'];
+  if (mini) cls.push('mini');
+  if (!mini && t.locked) cls.push('locked');
+  if (!mini && t.iron) cls.push('iron');
+  if (t.fog) cls.push('fog');
+  if (t.gold) cls.push('gold');
+  if (t.spin) cls.push('spin');
+  if (t.fuse !== null) cls.push('burning');
+  if (t.fuse !== null && t.fuse <= 2) cls.push('hot');
+  for (const c of ['moving', 'hinted', 'guide', 'drop', 'unlocking', 'bump', 'shake', 'nudge', 'turned']) if (el.classList.contains(c)) cls.push(c);
+  el.className = cls.join(' ');
+  if (el.dataset.key === key) return;
+  const turned = el.dataset.key && t.spin && el.dataset.dir !== String(t.dir);
+  el.dataset.key = key;
+  el.dataset.dir = String(t.dir);
+  const face = t.fog ? fogSvg(t.dir) : tileSvg(t.kind, t.dir);
+  let badges = '';
+  if (t.spin) badges += `<div class="vane" aria-hidden="true">${icon('vane')}</div>`;
+  if (t.fuse !== null) badges += `<div class="fuse" aria-hidden="true">${icon('flame')}<b>${Math.max(0, t.fuse)}</b></div>`;
+  el.innerHTML = `<div class="body">${face}</div>${mini ? '' : `<div class="chain">${icon('lock')}${t.iron ? '<i>2</i>' : ''}</div>`}${badges}`;
+  const bits = [t.fog ? 'Shrouded tile' : faceName(t.kind), `arrow ${DIR_NAMES[t.dir]}`];
+  if (t.locked) bits.push(t.iron ? 'iron lock' : 'locked');
+  if (t.spin) bits.push('weathervane');
+  if (t.fuse !== null) bits.push(`fuse ${t.fuse}`);
+  if (t.gold) bits.push('gilded');
+  el.setAttribute('aria-label', bits.join(', '));
+  if (turned) {
+    el.classList.remove('turned');
+    void el.offsetWidth;
+    el.classList.add('turned');
+  }
 }
 
 const ASPECT = 1.24; // cell height / width
@@ -25,6 +61,7 @@ export class Game {
   private board!: HTMLElement;
   private trayEl!: HTMLElement;
   private tipEl!: HTMLElement;
+  private hudEl!: HTMLElement;
   private stage!: HTMLElement;
   private cw = 60;
   private ch = 74;
@@ -71,13 +108,14 @@ export class Game {
     );
 
     this.board = h('div', { class: 'board', role: 'grid', 'aria-label': 'Game board' });
+    this.hudEl = h('div', { class: 'hud', 'aria-live': 'polite' });
     this.stage = h('div', { class: 'stage' }, this.board);
     const hasTip = !!(this.level.tip || this.level.tutorial?.length);
     this.tipEl = h('div', { class: `tip${hasTip ? '' : ' none'}`, 'aria-live': 'polite' });
     this.trayEl = h('div', { class: 'tray-slots' });
     const tray = h('div', { class: 'tray' }, h('div', { class: 'tray-label' }, 'Tray'), this.trayEl);
 
-    const side = h('div', { class: 'side' }, this.tipEl, tray);
+    const side = h('div', { class: 'side' }, this.tipEl, this.hudEl, tray);
     const root = h('div', { class: `screen game theme-${this.opts.theme}` }, top, this.stage, side);
     root.addEventListener('pointerdown', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('.board .tile');
@@ -131,27 +169,58 @@ export class Game {
     slots.style.gridTemplateRows = `repeat(${hh}, 1fr)`;
     for (let i = 0; i < w * hh; i++) slots.append(h('div', { class: 'slot' }));
     this.board.append(slots);
-    for (const s of this.level.stones) {
-      const st = h('div', { class: 'stone', 'aria-label': 'Stone' });
-      st.style.left = `calc(${s.x} * var(--cw))`;
-      st.style.top = `calc(${s.y} * var(--ch))`;
-      this.board.append(st);
+    const pin = (el: HTMLElement, x: number, y: number) => {
+      el.style.left = `calc(${x} * var(--cw))`;
+      el.style.top = `calc(${y} * var(--ch))`;
+      this.board.append(el);
+    };
+    for (const s of this.level.stones) pin(h('div', { class: 'stone', 'aria-label': 'Stone' }), s.x, s.y);
+    for (const m of this.level.mirrors ?? []) {
+      pin(h('div', { class: 'floor mirror', 'aria-label': `Mirror ${m.slash === '/' ? 'rising' : 'falling'}`, html: mirrorSvg(m.slash) }), m.x, m.y);
     }
+    (this.level.portals ?? []).forEach(([a, b], i) => {
+      for (const c of [a, b]) pin(h('div', { class: `floor portal p${i}`, 'aria-label': `Portal ${i + 1}`, html: portalSvg(i) }), c.x, c.y);
+    });
     for (const t of this.state.tiles) {
       if (t.where !== 'board') continue;
-      const el = h('div', {
-        class: `tile${t.locked ? ' locked' : ''}`,
-        'data-id': t.id,
-        role: 'button',
-        'aria-label': `${faceName(t.kind)}, arrow ${DIR_NAMES[t.dir]}${t.locked ? ', locked' : ''}`,
-        html: `<div class="body">${tileSvg(t.kind, t.dir)}</div><div class="chain">${icon('lock')}</div>`,
-      });
+      const el = h('div', { 'data-id': t.id, role: 'button' });
+      this.paintTile(el, t);
       this.place(el, t.x, t.y, 0);
       this.board.append(el);
       this.tileEls.set(t.id, el);
     }
     this.renderTray();
+    this.renderHud();
     this.markGuide();
+  }
+
+  private paintTile(el: HTMLElement, t: TileState, mini = false): void {
+    paintTile(el, t, mini);
+  }
+
+  /** Bring every tile on the board in line with the state: arrows, shrouds, locks, fuses. */
+  private syncTiles(): void {
+    for (const [id, el] of this.tileEls) {
+      const t = this.state.tiles[id];
+      if (t.where === 'board') this.paintTile(el, t);
+    }
+    this.renderHud();
+  }
+
+  private renderHud(): void {
+    const s = this.state;
+    const parts: string[] = [];
+    if (s.moveLimit) {
+      const left = Math.max(0, s.moveLimit - s.moves);
+      parts.push(`<span class="chip${left <= 3 ? ' warn' : ''}">${icon('clock', 'tiny')} ${left} move${left === 1 ? '' : 's'} left</span>`);
+    }
+    if (s.goal === 'gold') {
+      const gold = s.tiles.filter((t) => t.gold);
+      const done = gold.filter((t) => t.where === 'gone').length;
+      parts.push(`<span class="chip gold">${icon('crown', 'tiny')} Gilded ${done} of ${gold.length}</span>`);
+    }
+    this.hudEl.innerHTML = parts.join('');
+    this.hudEl.classList.toggle('show', parts.length > 0);
   }
 
   private renderTray(popIds: number[] = []): void {
@@ -161,11 +230,8 @@ export class Game {
       const slot = h('div', { class: 'tray-slot' });
       if (id !== undefined) {
         const t = this.state.tiles[id];
-        const el = h('div', {
-          class: `tile mini${popIds.includes(id) ? ' drop' : ''}`,
-          'aria-label': faceName(t.kind),
-          html: `<div class="body">${tileSvg(t.kind, t.dir)}</div>`,
-        });
+        const el = h('div', { class: popIds.includes(id) ? 'drop' : '' });
+        this.paintTile(el, { ...t, fog: false, spin: false }, true);
         slot.append(el);
       }
       this.trayEl.append(slot);
@@ -259,10 +325,9 @@ export class Game {
     const el = this.tileEls.get(r.tile)!;
     el.classList.add('moving');
     const speed = 55; // ms per cell
+    // Follow the route through mirrors and portals; the last stretch is played below.
+    await this.followPath(el, r.path, r.type === 'slide');
     if (r.type === 'slide') {
-      const ms = 80 + speed * this.dist(r.from, r.to);
-      this.place(el, r.to.x, r.to.y, ms);
-      await wait(ms);
       el.classList.remove('moving');
       el.classList.add('bump');
       window.setTimeout(() => el.classList.remove('bump'), 220);
@@ -272,16 +337,22 @@ export class Game {
     }
     if (r.type === 'match') {
       // Slide to touch the twin, then both burst.
-      const t = this.state.tiles[r.tile];
-      const stopX = r.to.x - DX[t.dir];
-      const stopY = r.to.y - DY[t.dir];
-      const ms = 80 + speed * this.dist(r.from, { x: stopX, y: stopY });
-      this.place(el, stopX + DX[t.dir] * 0.42, stopY + DY[t.dir] * 0.42, ms);
-      await wait(ms);
+      const d = r.dir;
+      const stopX = r.to.x - DX[d];
+      const stopY = r.to.y - DY[d];
+      const last = r.path[r.path.length - 1];
+      if (last.x !== stopX || last.y !== stopY) {
+        // It went into a portal and met its twin waiting at the other end.
+        await this.warpTo(el, stopX + DX[d] * 0.42, stopY + DY[d] * 0.42);
+      } else {
+        const ms = 80 + speed * this.dist(last, { x: stopX, y: stopY });
+        this.place(el, stopX + DX[d] * 0.42, stopY + DY[d] * 0.42, ms);
+        await wait(ms);
+      }
       const partner = this.tileEls.get(r.partner)!;
       this.combo++;
       sfx.match(this.combo - 1);
-      this.burst(r.to.x - DX[t.dir] * 0.3, r.to.y - DY[t.dir] * 0.3);
+      this.burst(r.to.x - DX[d] * 0.3, r.to.y - DY[d] * 0.3);
       if (this.combo >= 2) this.floatText(`Combo ×${this.combo}`, r.to.x, r.to.y);
       el.classList.add('vanish');
       partner.classList.add('vanish');
@@ -294,9 +365,8 @@ export class Game {
       return;
     }
     // exit
-    const t = this.state.tiles[r.tile];
-    const far = { x: r.to.x + DX[t.dir] * 0.6, y: r.to.y + DY[t.dir] * 0.6 };
-    const ms = 80 + speed * this.dist(r.from, r.to);
+    const far = { x: r.to.x + DX[r.dir] * 0.6, y: r.to.y + DY[r.dir] * 0.6 };
+    const ms = 80 + speed * this.dist(r.path[r.path.length - 1], r.to);
     this.place(el, far.x, far.y, ms);
     el.classList.add('leaving');
     this.unlockEls(r.unlocked);
@@ -328,14 +398,46 @@ export class Game {
     }
   }
 
+  /** Glide along each corner of a route; warps blink the tile from one portal to the other. */
+  private async followPath(el: HTMLElement, path: PathPoint[], easeLast: boolean): Promise<void> {
+    for (let i = 1; i < path.length; i++) {
+      const p = path[i];
+      if (p.warp) {
+        await this.warpTo(el, p.x, p.y);
+        continue;
+      }
+      const final = easeLast && i === path.length - 1;
+      const ms = (final ? 80 : 30) + 55 * this.dist(path[i - 1], p);
+      el.style.transitionTimingFunction = final ? '' : 'linear';
+      this.place(el, p.x, p.y, ms);
+      await wait(ms);
+      if (this.level.mirrors?.some((m) => m.x === p.x && m.y === p.y)) sfx.bump();
+    }
+    el.style.transitionTimingFunction = '';
+  }
+
+  private async warpTo(el: HTMLElement, x: number, y: number): Promise<void> {
+    el.classList.add('warping');
+    sfx.hint();
+    await wait(140);
+    this.place(el, x, y, 0);
+    void el.offsetWidth;
+    el.classList.remove('warping');
+    await wait(140);
+  }
+
   private unlockEls(ids: number[]): void {
     if (!ids.length) return;
     sfx.unlock();
     for (const id of ids) {
       const e = this.tileEls.get(id);
       if (!e) continue;
+      const t = this.state.tiles[id];
       e.classList.add('unlocking');
-      window.setTimeout(() => e.classList.remove('locked', 'unlocking'), 320);
+      window.setTimeout(() => {
+        e.classList.remove('unlocking');
+        if (t.where === 'board') this.paintTile(e, t);
+      }, 320);
     }
   }
 
@@ -366,6 +468,7 @@ export class Game {
 
   private afterMove(): void {
     const s = this.state;
+    this.syncTiles();
     if (s.status === 'won') {
       this.ended = true;
       const helps = this.helps;
@@ -375,15 +478,19 @@ export class Game {
       window.setTimeout(() => this.opts.onWin({ stars, moves: s.moves, helps }), 650);
     } else if (s.status !== 'playing') {
       sfx.lose();
-      this.showLose(s.status === 'lost-tray' ? 'The tray is full' : 'No moves left');
+      this.showLose(s.status);
     }
   }
 
-  private showLose(title: string): void {
-    const body =
-      title === 'The tray is full'
-        ? 'Every tray slot filled up before twins could meet.'
-        : 'No tile on the board can move any more.';
+  private showLose(status: GameState['status']): void {
+    const [title, body] =
+      status === 'lost-tray'
+        ? ['The tray is full', 'Every tray slot filled up before twins could meet.']
+        : status === 'lost-fuse'
+          ? ['A fuse burned out', 'A burning tile was not cleared in time.']
+          : status === 'lost-moves'
+            ? ['Out of moves', 'The move limit ran out before the goal was met.']
+            : ['No moves left', 'No tile on the board can move any more.'];
     const undo = h('button', { class: 'btn primary' }, 'Undo last move');
     const retry = h('button', { class: 'btn' }, 'Start over');
     const card = h(

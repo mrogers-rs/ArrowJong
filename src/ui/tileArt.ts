@@ -182,3 +182,39 @@ export function faceName(kind: number): string {
 }
 
 export const DIR_NAMES = ['up', 'right', 'down', 'left'];
+
+/** A shrouded tile: the face is hidden under mist, the arrow still shows. */
+export function fogSvg(dir: Dir): string {
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<rect x="2" y="2" width="76" height="96" rx="8" fill="#3b1f66"/>
+<path d="M2 62 C18 52 30 70 46 60 C60 52 70 62 78 56 L78 98 L2 98 Z" fill="#54308f" opacity=".8"/>
+<path d="M2 36 C14 28 28 42 42 34 C56 26 66 36 78 30" stroke="#8d6ad6" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/>
+<path d="M2 78 C16 70 30 84 46 76 C60 70 70 78 78 74" stroke="#a887ea" stroke-width="2.5" fill="none" opacity=".45" stroke-linecap="round"/>
+<text x="40" y="64" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="38" font-weight="700" fill="#efe6ff" opacity=".9">?</text>
+${arrowSvg(dir)}</svg>`;
+}
+
+/** A mirror on the floor, drawn corner to corner across its cell. */
+export function mirrorSvg(slash: '/' | '\\'): string {
+  const [x1, y1, x2, y2] = slash === '/' ? [10, 90, 70, 10] : [10, 10, 70, 90];
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs><linearGradient id="mg${slash === '/' ? 'a' : 'b'}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bfe8ff"/><stop offset="1" stop-color="#d9c8ff"/></linearGradient></defs>
+<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1a0b2e" stroke-width="15" stroke-linecap="round"/>
+<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="url(#mg${slash === '/' ? 'a' : 'b'})" stroke-width="9" stroke-linecap="round"/>
+<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 14" opacity=".9"/>
+</svg>`;
+}
+
+export const PORTAL_COLORS = ['#c08bff', '#5fe0d0', '#ff8cc6'];
+
+/** A portal ring. Pairs share a colour. */
+export function portalSvg(pair: number): string {
+  const c = PORTAL_COLORS[pair % PORTAL_COLORS.length];
+  return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<circle cx="40" cy="40" r="32" fill="${c}" opacity=".28"/>
+<circle cx="40" cy="40" r="32" fill="none" stroke="${c}" stroke-width="5" stroke-dasharray="12 7"/>
+<circle cx="40" cy="40" r="20" fill="none" stroke="${c}" stroke-width="2.5" opacity=".75" stroke-dasharray="4 6"/>
+<circle cx="40" cy="40" r="9" fill="${c}" opacity=".55"/>
+<circle cx="40" cy="40" r="4" fill="#fff"/>
+</svg>`;
+}

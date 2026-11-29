@@ -11,7 +11,22 @@ A puzzle game that mixes mahjong-style tile matching with arrows. Written in Typ
 - **Stones** never move. **Locked** tiles can't be tapped until a tile next to them is cleared.
 - Finish a level without undo or hints for 3 stars.
 
-There are 60 levels in four chapters (Bamboo Grove, Jade River, Lantern Market, Dragon Gate). Levels 1 to 3 are guided tutorials, and new ideas (stones, smaller trays, locked tiles, new tile suits) are introduced with a short card when they first appear. Beat level 15 to open Endless mode.
+There are 180 levels in ten chapters. Levels 1 to 3 are guided tutorials, and every new idea is introduced with a short card when it first appears. Beat level 15 to open Endless mode.
+
+| Levels | Chapter | New idea |
+| --- | --- | --- |
+| 1–15 | Bamboo Grove | The basics, then stones |
+| 16–30 | Jade River | Dots tiles, a 4-slot tray, locked tiles |
+| 31–45 | Lantern Market | Bamboo tiles |
+| 46–60 | Dragon Gate | Character tiles, a 3-slot tray |
+| 61–80 | The Crypt | **Shrouded tiles**: the face is hidden until a neighbour moves away. **Gold levels**: clear only the gilded tiles |
+| 81–100 | The Siege | **Fire arrows**: a burning tile must be cleared before its fuse runs out. **Move limits** |
+| 101–120 | The Bell Tower | **Weathervanes**: turn a quarter clockwise after every move |
+| 121–140 | The Glass Cathedral | **Mirrors**: a tile that slides onto one turns a corner, arrow and all |
+| 141–160 | The Sorcerer’s Spire | **Portals**: slide into one, come out of its twin |
+| 161–180 | The Throne of Thorns | **Iron locks** take two clears, mixed with everything before |
+
+Each of the last six chapters has its own backdrop, a breather level every five, gold and move-limit levels mixed in, and a named boss with a twist rule as its last level.
 
 ## Playing on iPhone or iPad
 
@@ -31,6 +46,10 @@ npm run build    # writes dist/index.html (everything inlined) plus the offline 
 ```
 
 ### How levels are made
+
+Levels 1 to 60 are generated on the device as described below. Levels 61 to 180 are built the same way and then baked into `src/core/levels-baked.json` by `npx tsx scripts/bake-levels.ts`: each chapter's mechanics (`src/core/mechanics.ts`) are layered onto a base board one piece at a time, and a piece is kept only if the level's own solution still wins under the full rules. Mirrors and portals are kept only where the solution actually uses them. The chapter plan (rhythm of breathers, gold, move limits and bosses) lives in `src/core/campaign.ts`. A test fingerprints levels 1 to 60 so they can never change under saved progress.
+
+#### Base boards
 
 Levels 4 to 60 are generated from fixed seeds, so they are the same on every device. The generator (`src/core/generator.ts`) builds each board **backwards** from an empty board: every step undoes one forward move (a pair meeting on the board, a tile leaving for the tray, or a tile sliding out of another tile's way). Playing those steps forward always clears the board, so every level is guaranteed winnable, and the tests replay every level's solution to prove it.
 

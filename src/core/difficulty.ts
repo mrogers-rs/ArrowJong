@@ -9,7 +9,9 @@ import type { GameState, LevelDef } from './types';
  */
 export function casualPlay(start: GameState, rng: Rng): boolean {
   let s = start;
-  while (s.status === 'playing') {
+  // Mirrors and portals can send a tile round in circles; a person would give up too.
+  for (let guard = 0; s.status === 'playing'; guard++) {
+    if (guard > 400) return false;
     const matches: number[] = [];
     const trayPairs: number[] = [];
     const exits: number[] = [];
