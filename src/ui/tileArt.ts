@@ -160,7 +160,7 @@ export function faceSvg(kind: number): string {
 export function arrowSvg(dir: Dir): string {
   // Drawn pointing up at the top edge, then rotated about the face centre. Left and right are
   // moved so they sit on the side edges of the (taller than wide) face.
-  const shape = `<g class="arrow"><path d="M40 -5 L57 12 L23 12 Z" fill="var(--arrow, #ef6c33)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>`;
+  const shape = `<g class="arrow"><path d="M40 -5 L57 12 L23 12 Z" fill="var(--arrow, #7b2ff7)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>`;
   switch (dir) {
     case 0:
       return shape;

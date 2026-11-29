@@ -6,6 +6,7 @@ import { h, icon } from './dom';
 import { Game } from './game';
 import { loadProgress, saveProgress, type Progress } from './storage';
 import { tileSvg } from './tileArt';
+import { attachBackdrop } from './backdrop';
 
 export class App {
   private progress: Progress = loadProgress();
@@ -18,11 +19,16 @@ export class App {
     this.home();
   }
 
+  private detachBackdrop: (() => void) | null = null;
+
   private show(el: HTMLElement): void {
     this.game?.destroy();
     this.game = null;
+    this.detachBackdrop?.();
     this.root.innerHTML = '';
     this.root.append(el);
+    const mode = el.classList.contains('home') ? 'home' : 'game';
+    this.detachBackdrop = attachBackdrop(el, { mode, seed: mode === 'home' ? 7 : 11 });
   }
 
   private save(): void {

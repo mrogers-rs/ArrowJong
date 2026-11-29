@@ -6,9 +6,9 @@ import { RED } from '../src/core/faces';
 
 const svg = tileSvg(RED, 1);
 const html = (size: number) => `<!doctype html><html><body style="margin:0">
-<div style="width:${size}px;height:${size}px;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#1f7050,#0c3a2b 75%)">
-  <div style="width:${size * 0.5}px;height:${size * 0.62}px;border-radius:${size * 0.07}px;background:linear-gradient(170deg,#fffaf0,#f3e7cf);
-    box-shadow:0 ${size * 0.035}px 0 #1f7a57,0 ${size * 0.045}px 0 #145c40,0 ${size * 0.06}px ${size * 0.05}px rgba(0,0,0,.4);position:relative;transform:rotate(-6deg)">
+<div style="width:${size}px;height:${size}px;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#4a1f80,#0b0414 75%)">
+  <div style="width:${size * 0.5}px;height:${size * 0.62}px;border-radius:${size * 0.07}px;background:linear-gradient(170deg,#fdfbff,#ebe4f6);
+    box-shadow:0 ${size * 0.035}px 0 #6a3fb5,0 ${size * 0.045}px 0 #47267f,0 ${size * 0.06}px ${size * 0.05}px rgba(0,0,0,.4);position:relative;transform:rotate(-6deg)">
     <div style="position:absolute;inset:5%">${svg.replace('<svg', '<svg style="width:100%;height:100%;overflow:visible"')}</div>
   </div>
 </div></body></html>`;
