@@ -885,6 +885,281 @@ button {
   width: 100%;
 }
 
+/* ---------- Later chapters ---------- */
+.theme-crypt {
+  --bg2: #1d1530;
+  --tile-back: #5b4b7a;
+  --tile-back-2: #3b3054;
+}
+.theme-siege {
+  --bg2: #3a0f2e;
+  --tile-back: #8c3566;
+  --tile-back-2: #5e1f44;
+}
+.theme-bell {
+  --bg2: #1f1b4a;
+  --tile-back: #5250b0;
+  --tile-back-2: #34347e;
+}
+.theme-glass {
+  --bg2: #2c0f50;
+  --tile-back: #7a46c8;
+  --tile-back-2: #52288f;
+}
+.theme-spire {
+  --bg2: #17184a;
+  --tile-back: #4a4fc4;
+  --tile-back-2: #2f3388;
+}
+.theme-throne {
+  --bg2: #2c0718;
+  --tile-back: #7c2350;
+  --tile-back-2: #511434;
+}
+
+.hud {
+  display: none;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 2px 0 2px;
+}
+.hud.show {
+  display: flex;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1.5px rgba(230, 217, 255, 0.35);
+}
+.chip .icon {
+  width: 15px;
+  height: 15px;
+}
+.chip.warn {
+  box-shadow: 0 0 0 2px var(--danger);
+  color: #ffd3dc;
+}
+.chip.gold {
+  color: #ffe7a6;
+  box-shadow: 0 0 0 1.5px rgba(242, 199, 92, 0.7);
+}
+
+.floor {
+  position: absolute;
+  width: var(--cw);
+  height: var(--ch);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 1;
+}
+.floor.mirror svg {
+  width: 82%;
+  height: 86%;
+  filter: drop-shadow(0 0 6px rgba(190, 230, 255, 0.55));
+}
+.floor.portal svg {
+  width: 92%;
+  aspect-ratio: 1;
+  height: auto;
+  animation: portal-spin 6s linear infinite;
+  filter: drop-shadow(0 0 8px currentColor);
+}
+.floor.portal.p0 {
+  color: #c08bff;
+}
+.floor.portal.p1 {
+  color: #5fe0d0;
+}
+.floor.portal.p2 {
+  color: #ff8cc6;
+}
+@keyframes portal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tile.warping {
+  opacity: 0;
+  transition: opacity 0.14s, transform 0s !important;
+}
+.tile.warping .body {
+  transform: scale(0.4);
+  transition: transform 0.14s ease-in;
+}
+
+.tile .vane,
+.tile .fuse {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.tile .vane {
+  left: -6%;
+  top: -4%;
+  width: 40%;
+  aspect-ratio: 1;
+  color: #fff;
+  background: #4b6fd8;
+}
+.tile .vane .icon {
+  width: 70%;
+  height: 70%;
+}
+.tile.turned .body {
+  animation: turn 0.32s ease-out;
+}
+@keyframes turn {
+  40% {
+    transform: rotate(8deg) scale(1.04);
+  }
+}
+.tile .fuse {
+  right: -6%;
+  top: -4%;
+  min-width: 54%;
+  height: 31%;
+  padding: 0 7%;
+  gap: 1px;
+  color: #fff;
+  background: linear-gradient(180deg, #ff9a4a, #e0462f);
+  font-size: calc(var(--cw, 50px) * 0.27);
+  font-weight: 900;
+  line-height: 1;
+}
+.tile.mini .fuse {
+  font-size: calc(var(--tw, 46px) * 0.24);
+}
+.tile .fuse .icon {
+  width: 1em;
+  height: 1em;
+}
+.tile.hot .fuse {
+  animation: hot 0.7s ease-in-out infinite;
+}
+@keyframes hot {
+  50% {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 2px #fff, 0 0 12px #ff7a3d;
+  }
+}
+.tile.burning .body {
+  box-shadow:
+    0 4px 0 var(--tile-back),
+    0 5px 0 var(--tile-back-2),
+    0 8px 14px rgba(255, 110, 50, 0.45),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.06),
+    inset 0 2px 0 #fff;
+}
+.tile.gold .body {
+  background: linear-gradient(170deg, #fffaf0, #f6e7bf);
+  box-shadow:
+    0 4px 0 #b98a2e,
+    0 5px 0 #8a6420,
+    0 8px 14px rgba(242, 199, 92, 0.45),
+    inset 0 0 0 3px #f2c75c,
+    inset 0 2px 0 #fff;
+}
+.tile.fog .body {
+  background: #3b1f66;
+}
+.tile.iron .chain {
+  box-shadow: inset 0 0 0 4px #2f3640;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 8px, rgba(40, 46, 56, 0.3) 8px 11px),
+    repeating-linear-gradient(-45deg, transparent 0 8px, rgba(40, 46, 56, 0.3) 8px 11px);
+}
+.tile.iron .chain .icon {
+  background: #2f3640;
+}
+.tile .chain i {
+  position: absolute;
+  left: -4%;
+  top: -3%;
+  width: 34%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 900;
+  font-size: calc(var(--cw, 50px) * 0.2);
+  color: #fff;
+  background: #2f3640;
+  box-shadow: 0 0 0 2px #fff;
+}
+.tile.iron.spin .chain i {
+  top: auto;
+  bottom: 18%;
+}
+
+.chapter .blurb {
+  margin: -8px 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.chapter.sealed h2 {
+  opacity: 0.6;
+}
+.level-btn.boss {
+  color: #fff;
+  background: linear-gradient(170deg, #4a1f7f, #1f0c38);
+  box-shadow: 0 4px 0 #12061f, 0 5px 0 #0b0414, 0 0 0 1.5px rgba(230, 217, 255, 0.5), 0 8px 10px rgba(0, 0, 0, 0.3);
+}
+.level-btn.boss .n::before {
+  content: '';
+}
+.level-btn .mark {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 14px;
+  height: 14px;
+}
+.level-btn {
+  position: relative;
+}
+.level-btn.boss .st .off {
+  color: #6b4b9a;
+}
+.level-btn.boss .st .on {
+  color: #fff;
+}
+.level-btn .mark.gold {
+  color: #d9a93a;
+}
+.level-btn .mark.par {
+  color: #7b2ff7;
+}
+.level-btn.boss .mark {
+  color: #ffe7a6;
+}
+.modal.boss .badge {
+  background: #b0123f;
+}
+.modal.boss h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.5px;
+}
+.intro-pic .floor {
+  position: relative;
+  width: 48px;
+  height: 60px;
+}
+
 /* Phones held sideways: board on the left, tips and tray on the right. */
 @media (orientation: landscape) and (max-height: 560px) {
   .screen.game {
@@ -940,4 +1215,10 @@ button {
   .tray.danger .tray-slots {
     animation: none;
   }
+}
+.boss-crown {
+  width: 64px;
+  height: 64px;
+  color: #ffe7a6;
+  filter: drop-shadow(0 0 14px rgba(255, 231, 166, 0.5));
 }

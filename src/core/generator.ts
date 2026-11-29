@@ -231,7 +231,7 @@ function buildOnce(p: GenParams, rng: Rng): Built | null {
   return { tiles, stones, solution: moves.slice().reverse() };
 }
 
-function replayWins(level: LevelDef): boolean {
+export function replayWins(level: LevelDef): boolean {
   let s = createState(level);
   for (const m of level.solution!) {
     const r = applyMove(s, m);
@@ -254,14 +254,25 @@ function addLocks(level: LevelDef, count: number, rng: Rng): void {
   }
 }
 
-export function generateLevel(id: number, p: GenParams, seed: number): LevelDef {
+/** Extra steps for the later chapters, which add mechanics on top of a base board. */
+export interface Curate {
+  /** Turn a base board into the final level (it may change the solution); false throws the board away. */
+  decorate: (level: LevelDef, rng: Rng) => boolean;
+  /** How interesting a board is (0..1); it is weighed against how close the board is to the target. */
+  interest?: (level: LevelDef) => number;
+  /** Casual playthroughs per candidate. */
+  runs?: number;
+}
+
+export function generateLevel(id: number, p: GenParams, seed: number, curate?: Curate): LevelDef {
   const rng = new Rng(seed);
   let best: LevelDef | null = null;
   let bestScore = Infinity;
   let made = 0;
   let pairs = p.pairs;
-  const runs = 24;
+  const runs = curate?.runs ?? 24;
   for (let attempt = 0; made < p.candidates; attempt++) {
+    if (curate && attempt > 4000) break;
     if (attempt > 0 && attempt % 40 === 0 && !best) pairs = Math.max(2, pairs - 1); // board too tight: ease off
     const b = buildOnce({ ...p, pairs }, rng);
     if (!b) continue;
@@ -276,12 +287,18 @@ export function generateLevel(id: number, p: GenParams, seed: number): LevelDef 
     };
     if (!replayWins(level)) continue; // should not happen, but never ship a broken level
     addLocks(level, p.locks, rng);
+    if (curate) {
+      if (!curate.decorate(level, rng)) continue;
+      if (!replayWins(level)) continue;
+    }
     made++;
-    const score = Math.abs(casualWinRate(level, runs, seed + attempt) - p.target);
+    let score = Math.abs(casualWinRate(level, runs, seed + attempt) - p.target);
+    if (curate?.interest) score -= 0.25 * curate.interest(level);
     if (score < bestScore) {
       bestScore = score;
       best = level;
     }
   }
-  return best!;
+  if (!best) throw new Error(`Could not build level ${id}`);
+  return best;
 }
