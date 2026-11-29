@@ -52,7 +52,7 @@ Hints first try to continue the level's own solution from the current position, 
 
 ### Cloudflare Pages
 
-Set up the same way as OpenGolfGPS: in Cloudflare, Workers & Pages > Create > Pages > Connect to Git, pick this repository, and use build command `npm run build` with output directory `dist`. Every push to `main` then deploys. Node 22 comes from `.nvmrc`.
+Cloudflare builds from Git on every push to `main`: build command `npm run build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` tells Wrangler to serve `dist/` as static assets, so it does not try to rewrite the Vite config. Node 22 comes from `.nvmrc`.
 
 ### GitHub Pages
 

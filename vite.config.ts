@@ -9,7 +9,4 @@ export default defineConfig({
   build: {
     target: 'es2019',
   },
-  test: {
-    include: ['tests/**/*.test.ts'],
-  },
-} as Parameters<typeof defineConfig>[0]);
+});
