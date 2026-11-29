@@ -1,13 +1,7 @@
-// Cloudflare deploy: serves the built game in ./dist as static assets (no server code).
-// Build command: npm run build   Deploy command: npx wrangler deploy
+// Cloudflare Pages: builds with `npm run build` and serves the finished game from ./dist.
+// There is no server code; this file only tells Pages where the build output is.
 {
   "name": "arrowjong",
   "compatibility_date": "2025-11-01",
-  // Publish at arrowjong.<account>.workers.dev, plus a preview link for each pull request.
-  "workers_dev": true,
-  "preview_urls": true,
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+  "pages_build_output_dir": "./dist"
 }

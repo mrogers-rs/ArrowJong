@@ -4,7 +4,7 @@ import { DOWN, LEFT, RIGHT, UP, type Dir } from '../core/types';
 import { setSoundEnabled, sfx, unlockAudio } from './audio';
 import { h, icon } from './dom';
 import { Game, paintTile } from './game';
-import { loadProgress, saveProgress, type Progress } from './storage';
+import { defaultProgress, loadProgress, saveProgress, type Progress } from './storage';
 import { mirrorSvg, portalSvg, tileSvg } from './tileArt';
 import type { TileState } from '../core/types';
 import { attachBackdrop } from './backdrop';
@@ -94,6 +94,8 @@ export class App {
     const standalone =
       window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone;
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const reset = h('button', { class: 'reset-link' }, 'Reset progress');
+    reset.addEventListener('click', () => this.confirmReset());
     const installTip =
       !standalone && ios
         ? h('p', { class: 'install-tip' }, 'Tip: tap Share, then “Add to Home Screen” to play full-screen, even offline.')
@@ -116,6 +118,7 @@ export class App {
           `${icon('star', 'tiny')} ${this.totalStars()} / ${LEVEL_COUNT * 3}`,
         ),
         installTip,
+        reset,
       ),
     );
     el.querySelector('.stats')!.innerHTML = `${icon('star', 'tiny')} ${this.totalStars()} of ${LEVEL_COUNT * 3} stars${
@@ -124,6 +127,35 @@ export class App {
     this.show(el);
     // Build the next level while the player looks at the menu.
     window.setTimeout(() => getLevel(next), 60);
+  }
+
+  /** Ask before wiping stars and unlocked levels; the sound setting is kept. */
+  private confirmReset(): void {
+    const yes = h('button', { class: 'btn danger' }, 'Reset');
+    const no = h('button', { class: 'btn primary' }, 'Keep my progress');
+    const card = h(
+      'div',
+      { class: 'modal-wrap', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'Reset progress?' },
+      h(
+        'div',
+        { class: 'modal' },
+        h('h2', {}, 'Reset progress?'),
+        h('p', {}, 'This clears every star, locks all levels again except level 1, and resets your Endless best on this device.'),
+        h('p', { class: 'small' }, 'This cannot be undone.'),
+        h('div', { class: 'btn-row' }, no),
+        h('div', { class: 'btn-row' }, yes),
+      ),
+    );
+    no.addEventListener('click', () => card.remove());
+    card.addEventListener('click', (e) => e.target === card && card.remove());
+    yes.addEventListener('click', () => {
+      this.progress = { ...defaultProgress(), sound: this.progress.sound };
+      this.save();
+      sfx.lose();
+      this.home();
+    });
+    this.root.firstElementChild?.append(card);
+    no.focus();
   }
 
   levels(): void {

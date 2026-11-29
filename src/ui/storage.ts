@@ -11,7 +11,7 @@ export interface Progress {
 
 const KEY = 'arrowjong.progress.v1';
 
-const defaults = (): Progress => ({
+export const defaultProgress = (): Progress => ({
   unlocked: 1,
   stars: {},
   sound: true,
@@ -23,10 +23,10 @@ const defaults = (): Progress => ({
 export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return defaults();
-    return { ...defaults(), ...(JSON.parse(raw) as Partial<Progress>) };
+    if (!raw) return defaultProgress();
+    return { ...defaultProgress(), ...(JSON.parse(raw) as Partial<Progress>) };
   } catch {
-    return defaults();
+    return defaultProgress();
   }
 }
 

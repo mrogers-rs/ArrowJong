@@ -71,7 +71,7 @@ Hints first try to continue the level's own solution from the current position, 
 
 ### Cloudflare Pages
 
-Cloudflare builds from Git on every push to `main`: build command `npm run build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` tells Wrangler to serve `dist/` as static assets, so it does not try to rewrite the Vite config. Node 22 comes from `.nvmrc`.
+The game is hosted on Cloudflare Pages at arrowjong.pages.dev, which builds from Git on every push to `main` with build command `npm run build`. `wrangler.jsonc` is a Pages config: it points Pages at the `dist/` output folder. Each pull request also gets a preview link. Node 22 comes from `.nvmrc`.
 
 ### GitHub Pages
 
