@@ -279,6 +279,7 @@ export class Game {
     }
     this.busy = true;
     this.clearHint();
+    this.dismissToast();
     this.history.push(prev);
     this.state = state;
     sfx.tap();
@@ -308,12 +309,25 @@ export class Game {
   private toastTimer = 0;
 
   /** A short message that floats above the tray without moving the board. */
-  private flashTip(text: string): void {
-    this.el.querySelector('.toast')?.remove();
-    const t = h('div', { class: 'toast', role: 'status' }, text);
+  private flashTip(text: string, action?: { label: string; run: () => void }): void {
+    this.dismissToast();
+    const t = h('div', { class: `toast${action ? ' has-action' : ''}`, role: 'status' }, h('span', {}, text));
+    if (action) {
+      const btn = h('button', { class: 'btn primary toast-btn' }, action.label);
+      btn.addEventListener('click', () => {
+        this.dismissToast();
+        action.run();
+      });
+      t.append(btn);
+    }
     this.el.append(t);
+    // A toast with a button stays up long enough to read it and reach for the button.
+    this.toastTimer = window.setTimeout(() => t.remove(), action ? 9000 : 2800);
+  }
+
+  private dismissToast(): void {
     window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => t.remove(), 2800);
+    this.el.querySelector('.toast')?.remove();
   }
 
   private dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -517,6 +531,7 @@ export class Game {
     this.helps++;
     this.combo = 0;
     this.clearHint();
+    this.dismissToast();
     this.renderBoard();
     this.layout();
   }
@@ -530,6 +545,7 @@ export class Game {
     this.combo = 0;
     this.tutorialStep = 0;
     this.clearHint();
+    this.dismissToast();
     this.renderBoard();
     this.updateTip();
     this.layout();
@@ -552,7 +568,26 @@ export class Game {
       this.tileEls.get(hnt.tile)?.classList.add('hinted');
     } else if (hnt.kind === 'undo') {
       const n = hnt.steps;
-      this.flashTip(`No winning path from here. Undo ${n} move${n === 1 ? '' : 's'} to get back on track.`);
+      this.flashTip(`No winning path from here. Undo ${n} move${n === 1 ? '' : 's'} to get back on track.`, {
+        label: `Undo ${n} & show hint`,
+        run: () => this.rewindAndHint(n),
+      });
     }
+  }
+
+  /** Take back `steps` moves in one go (counted as a single help), then point at the next move. */
+  private rewindAndHint(steps: number): void {
+    if (this.busy || this.ended) return;
+    const n = Math.min(steps, this.history.length);
+    if (!n) return;
+    this.el.querySelector('.modal-wrap.lose')?.remove();
+    this.state = this.history[this.history.length - n];
+    this.history.length -= n;
+    this.helps++;
+    this.combo = 0;
+    this.clearHint();
+    this.renderBoard();
+    this.layout();
+    this.hint();
   }
 }
