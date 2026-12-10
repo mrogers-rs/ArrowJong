@@ -129,6 +129,8 @@ export class App {
       this.progress.endlessBest ? ` · Endless best ${this.progress.endlessBest}` : ''
     }`;
     this.show(el);
+    // Post stars won while offline, now that there may be a connection.
+    this.syncStars().catch(() => {});
     // Build the next level while the player looks at the menu.
     window.setTimeout(() => getLevel(next), 60);
   }
@@ -171,16 +173,138 @@ export class App {
     return this.progress.playerId;
   }
 
-  /** After a win, send the new star total if the player has joined the board. Failures are silent. */
-  private postQuietly(): void {
+  /** Sends any stars earned since the last post (say, while offline). Resolves with the board, or null. */
+  private async syncStars(): Promise<Board | null> {
     const stars = this.totalStars();
-    if (!this.progress.initials || stars <= this.progress.postedStars) return;
-    postScore(this.playerId(), this.progress.initials, stars)
-      .then(() => {
+    if (!this.progress.initials || stars <= this.progress.postedStars) return null;
+    const b = await postScore(this.playerId(), this.progress.initials, stars);
+    this.progress.postedStars = Math.max(this.progress.postedStars, stars);
+    this.save();
+    return b;
+  }
+
+  /** "Not now" on the top-10 prompt holds until the app is next opened. */
+  private boardPromptSnoozed = false;
+
+  /**
+   * After a level win: players on the board get their new total posted and their place shown
+   * on the win card; a player without initials whose stars now make the top 10 is asked for them.
+   * Any network failure is silent, since the game itself never needs the board.
+   */
+  private async boardAfterWin(winCard: HTMLElement): Promise<void> {
+    const stars = this.totalStars();
+    try {
+      if (this.progress.initials) {
+        const b = await this.syncStars();
+        if (b?.me && winCard.isConnected) winCard.querySelector('.modal')?.append(this.placeLine(b.me.rank));
+        return;
+      }
+      if (!stars || this.boardPromptSnoozed) return;
+      const b = await fetchBoard(this.playerId());
+      const last = b.top[BOARD_SIZE - 1];
+      if (last && stars <= last.stars) return;
+      if (!winCard.isConnected) return; // the player already moved on
+      const rank = b.top.filter((r) => r.stars >= stars).length + 1;
+      this.topTenPrompt(stars, rank);
+    } catch {
+      /* board unreachable: nothing to show */
+    }
+  }
+
+  private placeLine(rank: number): HTMLElement {
+    const text = rank <= BOARD_SIZE ? `You’re #${rank} on the global top ${BOARD_SIZE}!` : `Global rank #${rank}`;
+    return h('p', { class: `place-line${rank <= BOARD_SIZE ? ' top' : ''}`, html: `${icon('trophy', 'tiny')} ${text}` });
+  }
+
+  private scoreRow(r: ScoreRow): HTMLElement {
+    return h(
+      'li',
+      { class: `score-row${r.you ? ' you' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}` },
+      h('span', { class: 'rank' }, String(r.rank)),
+      h('span', { class: 'ini' }, r.initials),
+      h('span', { class: 'pts', html: `${r.stars} ${icon('star', 'tiny')}` }),
+    );
+  }
+
+  private initialsInput(): HTMLInputElement {
+    const input = h('input', {
+      class: 'ini-input',
+      type: 'text',
+      maxlength: 3,
+      autocomplete: 'off',
+      autocapitalize: 'characters',
+      spellcheck: 'false',
+      'aria-label': 'Your initials',
+      placeholder: 'AAA',
+      value: this.progress.initials,
+    });
+    input.addEventListener('input', () => {
+      input.value = input.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+    });
+    return input;
+  }
+
+  /** Checks typed initials; returns them, or a message saying what is wrong. */
+  private checkInitials(raw: string): { ok: string } | { error: string } {
+    const ini = cleanInitials(raw);
+    if (!ini) return { error: 'Please enter three letters.' };
+    if (!initialsAllowed(ini)) return { error: 'Please choose other initials.' };
+    return { ok: ini };
+  }
+
+  /** Shown over the win card when a player without initials has just earned a top-10 place. */
+  private topTenPrompt(stars: number, rank: number): void {
+    const input = this.initialsInput();
+    const post = h('button', { class: 'btn primary', html: `${icon('trophy')}<span>Post</span>` });
+    const later = h('button', { class: 'btn' }, 'Not now');
+    const note = h('p', { class: 'small' }, `Your ${stars} stars put you at #${rank}. Enter three initials to claim your place.`);
+    const modal = h(
+      'div',
+      { class: 'modal top-ten' },
+      h('div', { class: 'badge' }, 'High score'),
+      h('h2', { html: `${icon('trophy', 'boss-crown')}<br>You made the top ${BOARD_SIZE}!` }),
+      note,
+      h('div', { class: 'ini-row' }, input),
+      h('div', { class: 'btn-row' }, post),
+      h('div', { class: 'btn-row' }, later),
+    );
+    const card = h('div', { class: 'modal-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'You made the top 10' }, modal);
+    later.addEventListener('click', () => {
+      this.boardPromptSnoozed = true;
+      card.remove();
+    });
+    const submit = async () => {
+      const check = this.checkInitials(input.value);
+      if ('error' in check) return void (note.textContent = check.error);
+      post.disabled = true;
+      note.textContent = 'Posting…';
+      try {
+        const b = await postScore(this.playerId(), check.ok, stars);
+        this.progress.initials = check.ok;
         this.progress.postedStars = Math.max(this.progress.postedStars, stars);
         this.save();
-      })
-      .catch(() => {});
+        sfx.win();
+        // Show where they landed.
+        const done = h('button', { class: 'btn primary' }, 'Continue');
+        done.addEventListener('click', () => card.remove());
+        modal.replaceChildren(
+          h('div', { class: 'badge' }, 'High score'),
+          h('h2', {}, 'Global top 10'),
+          b.me ? this.placeLine(b.me.rank) : '',
+          h('ol', { class: 'score-list light' }, ...b.top.map((r) => this.scoreRow(r))),
+          b.me && b.me.rank > BOARD_SIZE ? h('ol', { class: 'score-list light' }, this.scoreRow(b.me)) : '',
+          h('p', { class: 'small' }, 'Your stars update on the board after every win.'),
+          h('div', { class: 'btn-row' }, done),
+        );
+        done.focus();
+      } catch (e) {
+        note.textContent = e instanceof BoardError ? e.message : 'Something went wrong. Try again.';
+        post.disabled = false;
+      }
+    };
+    post.addEventListener('click', submit);
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && submit());
+    this.root.firstElementChild?.append(card);
   }
 
   /** The global top 10, ranked by total stars, with initials entry to join it. */
@@ -193,14 +317,7 @@ export class App {
     const panel = h('div', { class: 'score-panel' });
     const stars = this.totalStars();
 
-    const row = (r: ScoreRow) =>
-      h(
-        'li',
-        { class: `score-row${r.you ? ' you' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}` },
-        h('span', { class: 'rank' }, String(r.rank)),
-        h('span', { class: 'ini' }, r.initials),
-        h('span', { class: 'pts', html: `${r.stars} ${icon('star', 'tiny')}` }),
-      );
+    const row = (r: ScoreRow) => this.scoreRow(r);
 
     const render = (b: Board) => {
       list.innerHTML = '';
@@ -218,26 +335,13 @@ export class App {
 
     const form = () => {
       panel.innerHTML = '';
-      const input = h('input', {
-        class: 'ini-input',
-        type: 'text',
-        maxlength: 3,
-        autocomplete: 'off',
-        autocapitalize: 'characters',
-        spellcheck: 'false',
-        'aria-label': 'Your initials',
-        placeholder: 'AAA',
-        value: this.progress.initials,
-      });
-      input.addEventListener('input', () => {
-        input.value = input.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
-      });
+      const input = this.initialsInput();
       const post = h('button', { class: 'btn primary', html: `${icon('trophy')}<span>Post my score</span>` });
       const note = h('p', { class: 'small' }, stars ? `Enter three initials to post your ${stars} stars.` : 'Win a level to earn stars, then post them here.');
       const submit = async () => {
-        const ini = cleanInitials(input.value);
-        if (!ini) return void (note.textContent = 'Please enter three letters.');
-        if (!initialsAllowed(ini)) return void (note.textContent = 'Please choose other initials.');
+        const check = this.checkInitials(input.value);
+        if ('error' in check) return void (note.textContent = check.error);
+        const ini = check.ok;
         if (!stars) return void (note.textContent = 'Win a level first to earn some stars.');
         post.disabled = true;
         note.textContent = 'Posting…';
@@ -468,7 +572,6 @@ export class App {
     this.progress.stars[n] = best;
     if (n >= this.progress.unlocked) this.progress.unlocked = Math.min(n + 1, LEVEL_COUNT + 1);
     this.save();
-    this.postQuietly();
     const last = n >= LEVEL_COUNT;
     const chapterDone = CHAPTERS.find((c) => c.last === n);
     const next = h('button', { class: 'btn primary', html: last ? `${icon('infinity')}<span>Play Endless</span>` : `<span>Next level</span>${icon('next')}` });
@@ -494,6 +597,7 @@ export class App {
     menu.addEventListener('click', () => this.levels());
     replay.addEventListener('click', () => this.startLevel(n));
     this.root.firstElementChild?.append(card);
+    void this.boardAfterWin(card);
   }
 
   private startEndless(): void {
