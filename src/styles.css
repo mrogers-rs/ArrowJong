@@ -1385,3 +1385,43 @@ button {
 .score-row.you .icon {
   color: #7b2ff7;
 }
+.place-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 800;
+  color: #6a3fb5;
+  animation: fade 0.3s;
+}
+.modal .place-line.top {
+  color: #7b2ff7;
+  font-size: 17px;
+}
+.modal.top-ten h2 {
+  line-height: 1.2;
+}
+.modal .score-list.light .score-row {
+  font-size: 16px;
+  padding: 6px 12px;
+  color: #22113a;
+  background: rgba(0, 0, 0, 0.05);
+}
+.modal .score-list.light .score-row .rank {
+  color: #6a5a85;
+}
+.modal .score-list.light .score-row.you {
+  color: #fff;
+  background: linear-gradient(180deg, #9b5cff, #7b2ff7);
+}
+.modal .score-list.light .score-row.you .rank,
+.modal .score-list.light .score-row.you .icon {
+  color: #fff;
+}
+.modal .score-list.light + .score-list.light {
+  margin-top: 6px;
+}
+.place-line .icon,
+.modal .score-list.light .score-row .icon {
+  color: inherit;
+}
