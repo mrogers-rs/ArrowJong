@@ -577,6 +577,7 @@ export class App {
     const next = h('button', { class: 'btn primary', html: last ? `${icon('infinity')}<span>Play Endless</span>` : `<span>Next level</span>${icon('next')}` });
     const menu = h('button', { class: 'btn' }, 'Levels');
     const replay = h('button', { class: 'btn' }, 'Replay');
+    const board = h('button', { class: 'board-link', html: `${icon('trophy', 'tiny')}<span>High scores</span>` });
     const stars = h('div', { class: 'stars-big' });
     [1, 2, 3].forEach((i) => stars.append(h('span', { class: `s s${i}${i <= r.stars ? ' on' : ''}`, html: icon('star') })));
     const msg = last
@@ -591,11 +592,12 @@ export class App {
     const card = h(
       'div',
       { class: 'modal-wrap win' },
-      h('div', { class: 'modal' }, h('h2', {}, 'Board cleared'), stars, h('p', {}, msg), h('p', { class: 'small' }, `${r.moves} moves`), h('div', { class: 'btn-row' }, next), h('div', { class: 'btn-row' }, replay, menu)),
+      h('div', { class: 'modal' }, h('h2', {}, 'Board cleared'), stars, h('p', {}, msg), h('p', { class: 'small' }, `${r.moves} moves`), h('div', { class: 'btn-row' }, next), h('div', { class: 'btn-row' }, replay, menu), board),
     );
     next.addEventListener('click', () => (last ? this.startEndless() : this.startLevel(n + 1)));
     menu.addEventListener('click', () => this.levels());
     replay.addEventListener('click', () => this.startLevel(n));
+    board.addEventListener('click', () => this.scores());
     this.root.firstElementChild?.append(card);
     void this.boardAfterWin(card);
   }
