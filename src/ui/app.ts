@@ -8,6 +8,8 @@ import { defaultProgress, loadProgress, saveProgress, type Progress } from './st
 import { mirrorSvg, portalSvg, tileSvg } from './tileArt';
 import type { TileState } from '../core/types';
 import { attachBackdrop } from './backdrop';
+import { BoardError, fetchBoard, newPlayerId, postScore } from './leaderboard';
+import { BOARD_SIZE, cleanInitials, initialsAllowed, type Board, type ScoreRow } from '../core/scores';
 
 export class App {
   private progress: Progress = loadProgress();
@@ -82,6 +84,8 @@ export class App {
       html: `${icon(endlessOpen ? 'infinity' : 'lock')}<span>Endless${endlessOpen ? '' : ' (beat level 15)'}</span>`,
     });
     endless.addEventListener('click', () => endlessOpen && this.startEndless());
+    const scores = h('button', { class: 'btn', html: `${icon('trophy')}<span>High scores</span>` });
+    scores.addEventListener('click', () => this.scores());
 
     const deco = h(
       'div',
@@ -111,7 +115,7 @@ export class App {
         deco,
         h('h1', { class: 'logo' }, 'Arrow', h('span', {}, 'Jong')),
         h('p', { class: 'tagline' }, 'Slide the tiles. Match the twins. Clear the board.'),
-        h('div', { class: 'menu' }, play, levels, how, endless),
+        h('div', { class: 'menu' }, play, levels, how, endless, scores),
         h(
           'p',
           { class: 'stats' },
@@ -149,13 +153,155 @@ export class App {
     no.addEventListener('click', () => card.remove());
     card.addEventListener('click', (e) => e.target === card && card.remove());
     yes.addEventListener('click', () => {
-      this.progress = { ...defaultProgress(), sound: this.progress.sound };
+      const { sound, initials, playerId, postedStars } = this.progress;
+      this.progress = { ...defaultProgress(), sound, initials, playerId, postedStars };
       this.save();
       sfx.lose();
       this.home();
     });
     this.root.firstElementChild?.append(card);
     no.focus();
+  }
+
+  private playerId(): string {
+    if (!this.progress.playerId) {
+      this.progress.playerId = newPlayerId();
+      this.save();
+    }
+    return this.progress.playerId;
+  }
+
+  /** After a win, send the new star total if the player has joined the board. Failures are silent. */
+  private postQuietly(): void {
+    const stars = this.totalStars();
+    if (!this.progress.initials || stars <= this.progress.postedStars) return;
+    postScore(this.playerId(), this.progress.initials, stars)
+      .then(() => {
+        this.progress.postedStars = Math.max(this.progress.postedStars, stars);
+        this.save();
+      })
+      .catch(() => {});
+  }
+
+  /** The global top 10, ranked by total stars, with initials entry to join it. */
+  scores(): void {
+    const back = h('button', { class: 'icon-btn', 'aria-label': 'Back', html: icon('back') });
+    back.addEventListener('click', () => this.home());
+    const list = h('ol', { class: 'score-list', 'aria-live': 'polite' });
+    const status = h('p', { class: 'score-status' }, 'Loading the high scores…');
+    const mine = h('div', { class: 'score-me' });
+    const panel = h('div', { class: 'score-panel' });
+    const stars = this.totalStars();
+
+    const row = (r: ScoreRow) =>
+      h(
+        'li',
+        { class: `score-row${r.you ? ' you' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}` },
+        h('span', { class: 'rank' }, String(r.rank)),
+        h('span', { class: 'ini' }, r.initials),
+        h('span', { class: 'pts', html: `${r.stars} ${icon('star', 'tiny')}` }),
+      );
+
+    const render = (b: Board) => {
+      list.innerHTML = '';
+      for (const r of b.top) list.append(row(r));
+      for (let i = b.top.length; i < BOARD_SIZE; i++) {
+        list.append(h('li', { class: 'score-row empty' }, h('span', { class: 'rank' }, String(i + 1)), h('span', { class: 'ini' }, '---'), h('span', { class: 'pts' }, '')));
+      }
+      status.textContent = b.top.length ? '' : 'No scores yet. Be the first!';
+      mine.innerHTML = '';
+      if (b.me && !b.top.some((r) => r.you)) mine.append(h('p', { class: 'small' }, 'Your place'), h('ol', { class: 'score-list' }, row(b.me)));
+    };
+    const failed = (e: unknown) => {
+      status.textContent = e instanceof Error ? e.message : 'Can’t reach the high score board.';
+    };
+
+    const form = () => {
+      panel.innerHTML = '';
+      const input = h('input', {
+        class: 'ini-input',
+        type: 'text',
+        maxlength: 3,
+        autocomplete: 'off',
+        autocapitalize: 'characters',
+        spellcheck: 'false',
+        'aria-label': 'Your initials',
+        placeholder: 'AAA',
+        value: this.progress.initials,
+      });
+      input.addEventListener('input', () => {
+        input.value = input.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+      });
+      const post = h('button', { class: 'btn primary', html: `${icon('trophy')}<span>Post my score</span>` });
+      const note = h('p', { class: 'small' }, stars ? `Enter three initials to post your ${stars} stars.` : 'Win a level to earn stars, then post them here.');
+      const submit = async () => {
+        const ini = cleanInitials(input.value);
+        if (!ini) return void (note.textContent = 'Please enter three letters.');
+        if (!initialsAllowed(ini)) return void (note.textContent = 'Please choose other initials.');
+        if (!stars) return void (note.textContent = 'Win a level first to earn some stars.');
+        post.disabled = true;
+        note.textContent = 'Posting…';
+        try {
+          const b = await postScore(this.playerId(), ini, stars);
+          this.progress.initials = ini;
+          this.progress.postedStars = Math.max(this.progress.postedStars, stars);
+          this.save();
+          sfx.win();
+          render(b);
+          joined();
+        } catch (e) {
+          note.textContent = e instanceof BoardError ? e.message : 'Something went wrong. Try again.';
+          post.disabled = false;
+        }
+      };
+      post.addEventListener('click', submit);
+      input.addEventListener('keydown', (e) => e.key === 'Enter' && submit());
+      panel.append(note, h('div', { class: 'ini-row' }, input, post));
+    };
+
+    const joined = () => {
+      panel.innerHTML = '';
+      const change = h('button', { class: 'reset-link' }, 'Change initials');
+      change.addEventListener('click', form);
+      panel.append(
+        h('p', { class: 'small', html: `Posting as <b>${this.progress.initials}</b> with ${stars} ${icon('star', 'tiny')}. New stars are added after every win.` }),
+        change,
+      );
+    };
+
+    if (this.progress.initials) joined();
+    else form();
+
+    const el = h(
+      'div',
+      { class: 'screen scores theme-grove' },
+      h('header', { class: 'topbar' }, back, h('div', { class: 'titles' }, h('div', { class: 'lvl' }, 'High scores')), h('div', { class: 'actions' }, this.soundButton())),
+      h(
+        'div',
+        { class: 'score-card' },
+        h('h2', { html: `${icon('trophy')} Top ${BOARD_SIZE}` }),
+        h('p', { class: 'small' }, 'Every player, everywhere, ranked by total stars.'),
+        status,
+        list,
+        mine,
+        panel,
+      ),
+    );
+    this.show(el);
+
+    // Show the board, sending this device's newest total first if it has joined.
+    const id = this.playerId();
+    const ini = this.progress.initials;
+    const load = ini && stars > this.progress.postedStars ? postScore(id, ini, stars) : fetchBoard(id);
+    load
+      .then((b) => {
+        if (ini && stars > this.progress.postedStars) {
+          this.progress.postedStars = stars;
+          this.save();
+        }
+        render(b);
+      })
+      .catch(failed);
   }
 
   levels(): void {
@@ -322,6 +468,7 @@ export class App {
     this.progress.stars[n] = best;
     if (n >= this.progress.unlocked) this.progress.unlocked = Math.min(n + 1, LEVEL_COUNT + 1);
     this.save();
+    this.postQuietly();
     const last = n >= LEVEL_COUNT;
     const chapterDone = CHAPTERS.find((c) => c.last === n);
     const next = h('button', { class: 'btn primary', html: last ? `${icon('infinity')}<span>Play Endless</span>` : `<span>Next level</span>${icon('next')}` });

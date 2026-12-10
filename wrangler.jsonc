@@ -1,7 +1,15 @@
 // Cloudflare Pages: builds with `npm run build` and serves the finished game from ./dist.
-// There is no server code; this file only tells Pages where the build output is.
+// functions/ holds the one bit of server code: the global high score board at /api/scores,
+// which keeps its scores in the D1 database below.
 {
   "name": "arrowjong",
   "compatibility_date": "2025-11-01",
-  "pages_build_output_dir": "./dist"
+  "pages_build_output_dir": "./dist",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "arrowjong-scores",
+      "database_id": "79a296b5-c939-43fb-ad2a-35e8e8fb9423"
+    }
+  ]
 }

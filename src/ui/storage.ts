@@ -7,6 +7,12 @@ export interface Progress {
   seenIntros: string[];
   endlessBest: number;
   endlessSeed: number;
+  /** Three letters shown on the global high score board ('' until the player picks them). */
+  initials: string;
+  /** Random id for this device's line on the high score board ('' until first needed). */
+  playerId: string;
+  /** Star total last accepted by the high score board, so wins only post when it grows. */
+  postedStars: number;
 }
 
 const KEY = 'arrowjong.progress.v1';
@@ -18,6 +24,9 @@ export const defaultProgress = (): Progress => ({
   seenIntros: [],
   endlessBest: 0,
   endlessSeed: 1,
+  initials: '',
+  playerId: '',
+  postedStars: 0,
 });
 
 export function loadProgress(): Progress {

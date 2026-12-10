@@ -28,6 +28,12 @@ There are 180 levels in ten chapters. Levels 1 to 3 are guided tutorials, and ev
 
 Each of the last six chapters has its own backdrop, a breather level every five, gold and move-limit levels mixed in, and a named boss with a twist rule as its last level.
 
+## High scores
+
+**High scores** on the home screen shows the global top 10, ranked by total stars (most is 540). Players post with three initials; after that, new stars are sent after every win. The game itself stays fully offline; only the board needs a connection, and it says so when it can't reach the server.
+
+The board is a Cloudflare Pages Function (`functions/api/scores.ts`) backed by the D1 database `arrowjong-scores` (binding `DB` in `wrangler.jsonc`, schema in `db/schema.sql`). Each device holds one line, stars never go down, initials must be three letters A to Z, and star totals above 540 are refused. Copies of the game hosted elsewhere, such as GitHub Pages, call the board at arrowjong.pages.dev.
+
 ## Playing on iPhone or iPad
 
 1. Open the hosted game in Safari (see GitHub Pages below).

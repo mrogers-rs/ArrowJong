@@ -201,3 +201,28 @@ describe('hints', async () => {
     if (h.kind === 'undo') expect(h.steps).toBeGreaterThan(0);
   });
 });
+
+describe('high score rules', async () => {
+  const { MAX_STARS, cleanInitials, initialsAllowed, validStars, validPlayerId } = await import('../src/core/scores');
+  it('caps stars at the most a player can earn', () => {
+    expect(MAX_STARS).toBe(LEVEL_COUNT * 3);
+    expect(validStars(MAX_STARS)).toBe(true);
+    expect(validStars(MAX_STARS + 1)).toBe(false);
+    expect(validStars(0)).toBe(false);
+    expect(validStars(2.5)).toBe(false);
+    expect(validStars('9')).toBe(false);
+  });
+  it('accepts three letters only', () => {
+    expect(cleanInitials(' abc ')).toBe('ABC');
+    expect(cleanInitials('AB')).toBeNull();
+    expect(cleanInitials('AB1')).toBeNull();
+    expect(cleanInitials('ABCD')).toBeNull();
+    expect(cleanInitials(7)).toBeNull();
+    expect(initialsAllowed('KKK')).toBe(false);
+    expect(initialsAllowed('MJR')).toBe(true);
+  });
+  it('checks player ids', () => {
+    expect(validPlayerId('3f2b8c1e-1234-4abc-9def-001122334455')).toBe(true);
+    expect(validPlayerId('<script>')).toBe(false);
+  });
+});
