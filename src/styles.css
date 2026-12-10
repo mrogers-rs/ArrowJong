@@ -1425,3 +1425,21 @@ button {
 .modal .score-list.light .score-row .icon {
   color: inherit;
 }
+.board-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6a3fb5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.board-link .icon {
+  color: inherit;
+}
+.modal .board-link + .place-line {
+  margin-top: 2px;
+}
