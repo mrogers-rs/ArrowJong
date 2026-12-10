@@ -5,7 +5,7 @@
 // Hosts such as Cloudflare Pages redirect /index.html to /. Safari refuses to show a page
 // whose service worker answer was a redirect, so the page is cached under './' only, and any
 // response that went through a redirect is copied into a fresh, redirect-free Response.
-const CACHE = 'arrowjong-v3';
+const CACHE = 'arrowjong-v4';
 const PAGE = './';
 const FILES = [PAGE, './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
@@ -40,7 +40,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  // The high score board must always be live, so /api/ requests skip the cache entirely.
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   const navigate = req.mode === 'navigate';
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
