@@ -7,6 +7,7 @@ import { Game } from './game';
 import { loadProgress, saveProgress, type Progress } from './storage';
 import { tileSvg } from './tileArt';
 import { attachBackdrop } from './backdrop';
+import homeIconUrl from './mikerosoft-home.svg';
 
 export class App {
   private progress: Progress = loadProgress();
@@ -106,6 +107,13 @@ export class App {
         ),
         installTip,
       ),
+      h('a', {
+        class: 'ms-home',
+        href: 'https://mikerosoftgames.pages.dev/#arrowjong',
+        'aria-label': 'Return to MikeroSoft Games',
+        title: 'Return to MikeroSoft Games',
+        html: `<img src="${homeIconUrl}" alt="">`,
+      }),
     );
     el.querySelector('.stats')!.innerHTML = `${icon('star', 'tiny')} ${this.totalStars()} of ${LEVEL_COUNT * 3} stars${
       this.progress.endlessBest ? ` · Endless best ${this.progress.endlessBest}` : ''
