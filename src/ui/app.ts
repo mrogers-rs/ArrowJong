@@ -121,6 +121,7 @@ export class App {
           { class: 'stats' },
           `${icon('star', 'tiny')} ${this.totalStars()} / ${LEVEL_COUNT * 3}`,
         ),
+        h('a', { class: 'portal-link', href: 'https://mikerosoftgames.pages.dev/', html: `${icon('back', 'tiny')}<span>Return to MikeroSoft Games</span>` }),
         installTip,
         reset,
       ),
