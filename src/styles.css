@@ -943,7 +943,7 @@ button {
 }
 
 /* Return to MikeroSoft Games: the MikeroSoft icon with a back arrow, bottom-left corner */
-.ms-home { position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: block; width: 52px; height: 52px; border-radius: 14px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+.ms-home { position: fixed; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: block; width: 52px; height: 52px; border-radius: 14px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); -webkit-tap-highlight-color: transparent; transition: transform .12s; }
 .ms-home img { display: block; width: 100%; height: 100%; }
 .ms-home:hover { transform: scale(1.06); }
 .ms-home:active { transform: scale(.92); }
@@ -951,4 +951,10 @@ button {
 /* Keep the install tip clear of the return icon on narrow screens */
 @media (max-width: 600px) {
   .install-tip { margin-bottom: 64px; }
+}
+/* Lift the tray clear of the return icon in the bottom-left corner */
+.screen.game .tray { padding-bottom: 70px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .screen.game .tray { padding-bottom: 14px; }
+  .screen.game { padding-left: calc(64px + env(safe-area-inset-left)); }
 }

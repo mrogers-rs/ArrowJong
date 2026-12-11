@@ -17,6 +17,16 @@ export class App {
     setSoundEnabled(this.progress.sound);
     const unlock = () => unlockAudio();
     window.addEventListener('pointerdown', unlock, { passive: true });
+    // Return to MikeroSoft Games: shown on every screen, so it lives outside the screens.
+    document.body.append(
+      h('a', {
+        class: 'ms-home',
+        href: 'https://mikerosoftgames.pages.dev/#arrowjong',
+        'aria-label': 'Return to MikeroSoft Games',
+        title: 'Return to MikeroSoft Games',
+        html: `<img src="${homeIconUrl}" alt="">`,
+      }),
+    );
     this.home();
   }
 
@@ -107,13 +117,6 @@ export class App {
         ),
         installTip,
       ),
-      h('a', {
-        class: 'ms-home',
-        href: 'https://mikerosoftgames.pages.dev/#arrowjong',
-        'aria-label': 'Return to MikeroSoft Games',
-        title: 'Return to MikeroSoft Games',
-        html: `<img src="${homeIconUrl}" alt="">`,
-      }),
     );
     el.querySelector('.stats')!.innerHTML = `${icon('star', 'tiny')} ${this.totalStars()} of ${LEVEL_COUNT * 3} stars${
       this.progress.endlessBest ? ` · Endless best ${this.progress.endlessBest}` : ''
